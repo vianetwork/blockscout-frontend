@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Blockscout
 
 import { chakra, Text, Flex, Box } from '@chakra-ui/react';
-import { route } from 'nextjs-routes';
 import React from 'react';
 import xss from 'xss';
 
 import type { AddressFormat } from 'src/slices/address/types/config';
 import type { SearchResultItem } from 'src/slices/search/types/client';
+import { isFungibleTokenType } from 'src/slices/token/utils/token-types';
 
 import * as AddressEntity from 'src/slices/address/components/entity/AddressEntity';
 import { toBech32Address } from 'src/slices/address/utils/bech32';
@@ -25,9 +25,10 @@ import * as BlobEntity from 'src/features/data-availability/components/entity/Bl
 import * as EnsEntity from 'src/features/name-services/domains/components/EnsEntity';
 import * as UserOpEntity from 'src/features/user-ops/components/entity/UserOpEntity';
 
-import * as mixpanel from 'src/services/mixpanel';
+import * as analytics from 'src/shared/analytics';
 import dayjs from 'src/shared/date-and-time/dayjs';
 import Time from 'src/shared/date-and-time/Time';
+import { route } from 'src/shared/router/routes';
 import highlightText from 'src/shared/texts/highlight-text';
 import SpriteIcon from 'src/sprite/SpriteIcon';
 
@@ -55,7 +56,7 @@ const SearchResultTableItem = ({ data, searchTerm, isLoading, addressFormat }: P
 
   const handleLinkClick = React.useCallback((e: React.MouseEvent<HTMLAnchorElement>) => {
     saveToRecentKeywords(searchTerm);
-    mixpanel.logEvent(mixpanel.EventTypes.SEARCH_QUERY, {
+    analytics.logEvent(analytics.EventTypes.SEARCH_QUERY, {
       'Search query': searchTerm,
       'Source page type': 'Search results',
       'Result URL': e.currentTarget.href,
@@ -107,8 +108,8 @@ const SearchResultTableItem = ({ data, searchTerm, isLoading, addressFormat }: P
             <TableCell verticalAlign="middle" isNumeric>
               <Skeleton loading={ isLoading } whiteSpace="nowrap" overflow="hidden">
                 <Text overflow="hidden" whiteSpace="nowrap" textOverflow="ellipsis" fontWeight={ 700 }>
-                  { data.token_type === 'ERC-20' && data.exchange_rate && `$${ Number(data.exchange_rate).toLocaleString() }` }
-                  { data.token_type !== 'ERC-20' && data.total_supply && `Items ${ Number(data.total_supply).toLocaleString() }` }
+                  { isFungibleTokenType(data.token_type) && data.exchange_rate && `$${ Number(data.exchange_rate).toLocaleString() }` }
+                  { !isFungibleTokenType(data.token_type) && data.total_supply && `Items ${ Number(data.total_supply).toLocaleString() }` }
                 </Text>
               </Skeleton>
             </TableCell>

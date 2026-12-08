@@ -10,10 +10,17 @@ alwaysApply: false
 We use ESLint, cSpell, TypeScript to maintain code quality.
 
 ```bash
-pnpm lint:eslint:fix
+pnpm lint:eslint --fix                       # whole repo
+pnpm lint:eslint path/to/file.tsx            # one file or directory
+pnpm lint:eslint --changed                   # this branch vs origin/main, including uncommitted and untracked files
+pnpm lint:eslint --changed=<ref> --fix       # another base; eslint flags such as --fix pass through
 pnpm lint:tsc
 pnpm lint:cspell
 ```
+
+Pull requests also pass a React Doctor gate for React bugs ESLint misses, on changed code only:
+`pnpm lint:react-doctor --scope changed --base origin/main`. Reading a failure and suppressing a
+finding: `tools/react-doctor/CONTEXT.md`.
 
 The rest of this file covers code complexity scores and conventions that the linters do not.
 
@@ -38,27 +45,6 @@ pnpm test:code-complexity --changed
 # For the full command usage
 pnpm test:code-complexity --help
 ```
-
-## Mutation testing
-
-A gate based on assertion strength, not coverage: it edits a line and checks whether any Vitest spec detects the change. A survivor means a test executed the line without asserting its behavior. The fix is a stronger assertion, not just line execution.
-
-What a survivor means, which files and lines are mutated at all, and when suppressing one is legitimate: `tools/mutation-testing/CONTEXT.md`.
-
-How to run:
-
-```bash
-# The file you are on — every mutable line in it
-pnpm test:mutation-testing path/to/file.ts
-
-# This branch vs origin/main, including uncommitted edits
-pnpm test:mutation-testing --changed
-
-# For the full command usage
-pnpm test:mutation-testing --help
-```
-
-A Stryker suppression comment is linted; only `// Stryker disable next-line <MutatorName>: <reason>` passes.
 
 ## Code Style and Structure
 
@@ -86,10 +72,10 @@ This applies to hooks, components, functions, and variables alike..
 
 ### Magic numbers
 
-Extract magic numbers into named `UPPER_SNAKE_CASE` constants, placed above the component or function that uses them. This makes intent clear and avoids silent duplication.
+Name a literal only when a reader would still ask why this value. The name is `UPPER_SNAKE_CASE`, sits above the component or function, and carries a domain rule the surrounding identifiers do not: a limit, threshold, interval, or similar choice.
 
 ```ts
-// BAD
+// BAD: 4 is a product limit with no name
 const visibleItems = items.slice(0, 4);
 
 // GOOD
@@ -97,7 +83,25 @@ const MAX_VISIBLE_ITEMS = 4;
 const visibleItems = items.slice(0, MAX_VISIBLE_ITEMS);
 ```
 
-The same applies to magic strings used as discriminators, keys, or thresholds. In tests, unexplained magic values should also be extracted into named constants so their meaning is clear.
+Leave the literal when it is the meaning. A constant that restates the value, a nearby identifier, or a universal convention is noise. `1` is the first page, `0` is the first index, a URL is a URL.
+
+```ts
+// BAD: the name restates href and page
+const URL = 'https://example.com';
+const link = <a href={ URL }/>;
+
+const FIRST_PAGE = 1;
+if (page !== FIRST_PAGE) return null;
+
+// GOOD
+const link = <a href="https://example.com"/>;
+
+if (page !== 1) return null;
+```
+
+Apply the same test to strings used as discriminators, keys, or thresholds, and to values in tests. CSS-style props (margin, padding, font weight, color) are already named by the prop.
+
+If the same unexplained value must stay in sync at more than one call site, one constant is the share point.
 
 #### Shared unit constants
 
@@ -198,7 +202,7 @@ const onMouseMove = useCallback(() => {}, [ ]);
 
 ### Links
 
-When links to **application pages** are constructed, verify that `nextjs-routes` or `src/shared/router/routes` utilities are used instead of string concatenation or template literals. The full list of application routes is available in `src/shared/router/nextjs-routes.d.ts`.
+When links to **application pages** are constructed, verify that `route()` from `src/shared/router/routes` is used instead of string concatenation or template literals. The same module is the only import surface for the `Route` / `Query` / `DynamicRoute` types. The full list of application routes is available in `src/shared/router/nextjs-routes.d.ts`.
 
 ### Date and time
 

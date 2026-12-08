@@ -9,12 +9,10 @@ import {
   VStack,
 } from '@chakra-ui/react';
 import BigNumber from 'bignumber.js';
-import { route } from 'nextjs-routes';
 import React from 'react';
 
 import type { schemas } from '@blockscout/api-types';
 import { SCROLL_L2_BLOCK_STATUSES } from 'src/features/rollup/scroll/types/api';
-import type { TransactionZkSync } from 'src/features/rollup/zk-sync/types/api';
 import { ZKSYNC_L2_TX_BATCH_STATUSES } from 'src/features/rollup/zk-sync/types/api';
 
 import AddressEntity from 'src/slices/address/components/entity/AddressEntity';
@@ -51,6 +49,7 @@ import DetailedInfoNativeCoinValue from 'src/shared/detailed-info/DetailedInfoNa
 import DetailedInfoSponsoredItem from 'src/shared/detailed-info/DetailedInfoSponsoredItem';
 import DetailedInfoTimestamp from 'src/shared/detailed-info/DetailedInfoTimestamp';
 import VerificationSteps from 'src/shared/lifecycle/steps/VerificationSteps';
+import { route } from 'src/shared/router/routes';
 import StatusTag from 'src/shared/tags/status-tag/StatusTag';
 import TextSeparator from 'src/shared/texts/TextSeparator';
 import GasPriceValue from 'src/shared/values/entity/GasPriceValue';
@@ -75,7 +74,7 @@ import TxDetailsTxFee from './parts/TxDetailsTxFee';
 import TxHash from './parts/TxHash';
 
 interface Props {
-  data: (schemas['TransactionResponse'] & Pick<TransactionZkSync, 'via'>) | undefined;
+  data: schemas['TransactionResponse'] | undefined;
   isLoading: boolean;
   socketStatus?: 'close' | 'error';
   noTxActions?: boolean;
@@ -101,7 +100,7 @@ const TxDetails = ({ data, isLoading, socketStatus, noTxActions }: Props) => {
     return null;
   }
 
-  const zkSyncLikeBatch = data.via ?? data.zksync;
+  const zkSyncBatch = data.zksync;
 
   const addressFromTags = [
     ...data.from.private_tags || [],
@@ -183,7 +182,7 @@ const TxDetails = ({ data, isLoading, socketStatus, noTxActions }: Props) => {
         </>
       ) }
 
-      { zkSyncLikeBatch?.status && !config.slices.tx.hiddenFields?.L1_status && (
+      { !config.slices.tx.hiddenFields?.L1_status && data.zksync?.status && (
         <>
           <DetailedInfo.ItemLabel
             hint={ `Status of the transaction confirmation path to ${ layerLabels.parent }` }
@@ -194,7 +193,7 @@ const TxDetails = ({ data, isLoading, socketStatus, noTxActions }: Props) => {
           <DetailedInfo.ItemValue>
             <VerificationSteps
               steps={ ZKSYNC_L2_TX_BATCH_STATUSES.map(formatZkSyncL2TxnBatchStatus) }
-              currentStep={ formatZkSyncL2TxnBatchStatus(zkSyncLikeBatch.status) }
+              currentStep={ formatZkSyncL2TxnBatchStatus(data.zksync.status) }
               isLoading={ isLoading }
             />
           </DetailedInfo.ItemValue>
@@ -232,7 +231,7 @@ const TxDetails = ({ data, isLoading, socketStatus, noTxActions }: Props) => {
         ) }
       </DetailedInfo.ItemValue>
 
-      { zkSyncLikeBatch && !config.slices.tx.hiddenFields?.batch && (
+      { zkSyncBatch && !config.slices.tx.hiddenFields?.batch && (
         <>
           <DetailedInfo.ItemLabel
             hint="Batch number"
@@ -241,10 +240,10 @@ const TxDetails = ({ data, isLoading, socketStatus, noTxActions }: Props) => {
             Batch
           </DetailedInfo.ItemLabel>
           <DetailedInfo.ItemValue>
-            { zkSyncLikeBatch.batch_number !== null ? (
+            { zkSyncBatch.batch_number !== null ? (
               <BatchEntityL2
                 isLoading={ isLoading }
-                number={ zkSyncLikeBatch.batch_number }
+                number={ zkSyncBatch.batch_number }
               />
             ) : (
               <Skeleton loading={ isLoading }>Pending</Skeleton>
@@ -370,6 +369,7 @@ const TxDetails = ({ data, isLoading, socketStatus, noTxActions }: Props) => {
                   }
                   return message.relay_chain !== undefined ? (
                     <AddressEntityInterop
+                      key={ message.nonce }
                       chain={ message.relay_chain }
                       address={{ hash: message.target_address_hash }}
                       isLoading={ isLoading }
@@ -377,7 +377,13 @@ const TxDetails = ({ data, isLoading, socketStatus, noTxActions }: Props) => {
                       w="100%"
                     />
                   ) : (
-                    <AddressEntity address={{ hash: message.target_address_hash }} isLoading={ isLoading } truncation="dynamic" w="100%"/>
+                    <AddressEntity
+                      key={ message.nonce }
+                      address={{ hash: message.target_address_hash }}
+                      isLoading={ isLoading }
+                      truncation="dynamic"
+                      w="100%"
+                    />
                   );
                 }) }
             </VStack>
@@ -788,7 +794,7 @@ const TxDetails = ({ data, isLoading, socketStatus, noTxActions }: Props) => {
           </>
         ) }
 
-        { zkSyncLikeBatch && <ZkSyncL2TxnBatchHashesInfo data={ zkSyncLikeBatch } isLoading={ isLoading }/> }
+        { zkSyncBatch && <ZkSyncL2TxnBatchHashesInfo data={ zkSyncBatch } isLoading={ isLoading }/> }
       </CollapsibleDetails>
     </DetailedInfo.Container>
   );

@@ -23,7 +23,7 @@ interface SevioConfig {
 }
 
 const provider: AdBannerProviders = (() => {
-  const envValue = (getEnvValue('NEXT_PUBLIC_AD_BANNER_PROVIDER') ?? 'slise') as AdBannerProviders;
+  const envValue = (getEnvValue('NEXT_PUBLIC_AD_BANNER_PROVIDER') ?? 'none') as AdBannerProviders;
   const consentKey = envValue !== 'none' ? envValue : undefined;
 
   if (consentKey && usercentrics && !usercentrics.consent?.[consentKey]) {
