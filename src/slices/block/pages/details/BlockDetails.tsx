@@ -3,10 +3,8 @@
 import { GridItem, Text, Box } from '@chakra-ui/react';
 import BigNumber from 'bignumber.js';
 import { capitalize } from 'es-toolkit';
-import { useRouter } from 'next/router';
 import React from 'react';
 
-import type { BlockZkSync } from 'src/features/rollup/zk-sync/types/api';
 import { ZKSYNC_L2_TX_BATCH_STATUSES } from 'src/features/rollup/zk-sync/types/api';
 
 import AddressEntity from 'src/slices/address/components/entity/AddressEntity';
@@ -36,6 +34,7 @@ import DetailedInfoTimestamp from 'src/shared/detailed-info/DetailedInfoTimestam
 import VerificationSteps from 'src/shared/lifecycle/steps/VerificationSteps';
 import getQueryParamString from 'src/shared/router/get-query-param-string';
 import { route, routeParams } from 'src/shared/router/routes';
+import { useRouter } from 'src/shared/router/useRouter';
 import StatusTag from 'src/shared/tags/status-tag/StatusTag';
 import CopyToClipboard from 'src/shared/texts/CopyToClipboard';
 import GasPriceValue from 'src/shared/values/entity/GasPriceValue';
@@ -55,7 +54,7 @@ import { space } from 'src/toolkit/utils/htmlEntities';
 const zkSyncVerificationSteps = ZKSYNC_L2_TX_BATCH_STATUSES.map(formatZkSyncL2TxnBatchStatus);
 
 interface Props {
-  query: BlockQuery & { data?: Pick<BlockZkSync, 'via'> };
+  query: BlockQuery;
 }
 
 const rollupFeature = config.features.rollup;
@@ -67,7 +66,7 @@ const BlockDetails = ({ query }: Props) => {
 
   const { data, isPlaceholderData } = query;
 
-  const zkSyncLikeBatch = data?.via ?? data?.zksync;
+  const zkSyncBatch = data?.zksync;
 
   const handlePrevNextClick = React.useCallback((direction: 'prev' | 'next') => {
     if (!data) {
@@ -181,7 +180,7 @@ const BlockDetails = ({ query }: Props) => {
         />
       </DetailedInfo.ItemValue>
 
-      { rollupFeature.isEnabled && rollupFeature.type === 'arbitrum' && data.arbitrum && data.arbitrum.l1_block_number && (
+      { rollupFeature.isEnabled && rollupFeature.type === 'arbitrum' && typeof data.arbitrum?.l1_block_number === 'number' && (
         <>
           <DetailedInfo.ItemLabel
             hint={ `The most recent ${ layerLabels.parent } block height as of this ${ layerLabels.current } block` }
@@ -289,7 +288,7 @@ const BlockDetails = ({ query }: Props) => {
         </>
       ) }
 
-      { rollupFeature.isEnabled && [ 'zkSync', 'via' ].includes(rollupFeature.type) && zkSyncLikeBatch && !config.slices.block.hiddenFields?.batch && (
+      { rollupFeature.isEnabled && [ 'zkSync', 'via' ].includes(rollupFeature.type) && zkSyncBatch && !config.slices.block.hiddenFields?.batch && (
         <>
           <DetailedInfo.ItemLabel
             hint="Batch number"
@@ -298,14 +297,14 @@ const BlockDetails = ({ query }: Props) => {
             Batch
           </DetailedInfo.ItemLabel>
           <DetailedInfo.ItemValue>
-            { zkSyncLikeBatch.batch_number !== null ?
-              <BatchEntityL2 isLoading={ isPlaceholderData } number={ zkSyncLikeBatch.batch_number }/> :
+            { zkSyncBatch.batch_number !== null ?
+              <BatchEntityL2 isLoading={ isPlaceholderData } number={ zkSyncBatch.batch_number }/> :
               <Skeleton loading={ isPlaceholderData }>Pending</Skeleton> }
           </DetailedInfo.ItemValue>
         </>
       ) }
       { !config.slices.block.hiddenFields?.L1_status && rollupFeature.isEnabled &&
-        ((([ 'zkSync', 'via' ].includes(rollupFeature.type)) && zkSyncLikeBatch) || (rollupFeature.type === 'arbitrum' && data.arbitrum)) &&
+        ((([ 'zkSync', 'via' ].includes(rollupFeature.type)) && data.zksync) || (rollupFeature.type === 'arbitrum' && data.arbitrum)) &&
       (
         <>
           <DetailedInfo.ItemLabel
@@ -315,10 +314,10 @@ const BlockDetails = ({ query }: Props) => {
             Status
           </DetailedInfo.ItemLabel>
           <DetailedInfo.ItemValue>
-            { [ 'zkSync', 'via' ].includes(rollupFeature.type) && zkSyncLikeBatch && (
+            { [ 'zkSync', 'via' ].includes(rollupFeature.type) && data.zksync && (
               <VerificationSteps
                 steps={ zkSyncVerificationSteps }
-                currentStep={ formatZkSyncL2TxnBatchStatus(zkSyncLikeBatch.status) }
+                currentStep={ formatZkSyncL2TxnBatchStatus(data.zksync.status) }
                 isLoading={ isPlaceholderData }
               />
             ) }
@@ -553,8 +552,8 @@ const BlockDetails = ({ query }: Props) => {
       <CollapsibleDetails loading={ isPlaceholderData } mt={ 6 } gridColumn={{ base: undefined, lg: '1 / 3' }}>
         <GridItem colSpan={{ base: undefined, lg: 2 }} mt={{ base: 1, lg: 4 }}/>
 
-        { rollupFeature.isEnabled && [ 'zkSync', 'via' ].includes(rollupFeature.type) && zkSyncLikeBatch &&
-              <ZkSyncL2TxnBatchHashesInfo data={ zkSyncLikeBatch } isLoading={ isPlaceholderData }/> }
+        { rollupFeature.isEnabled && [ 'zkSync', 'via' ].includes(rollupFeature.type) && zkSyncBatch &&
+              <ZkSyncL2TxnBatchHashesInfo data={ zkSyncBatch } isLoading={ isPlaceholderData }/> }
 
         { !isPlaceholderData && <BlockDetailsBlobInfo data={ data }/> }
 
@@ -717,7 +716,7 @@ const BlockDetails = ({ query }: Props) => {
               { data.arbitrum.send_root }
             </DetailedInfo.ItemValue>
 
-            { data.arbitrum.delayed_messages && (
+            { data.arbitrum.delayed_messages !== undefined && (
               <>
                 <DetailedInfo.ItemLabel
                   hint={ `The number of delayed ${ layerLabels.parent } to ${ layerLabels.current } messages read as of this block` }

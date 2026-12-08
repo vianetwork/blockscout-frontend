@@ -12,6 +12,7 @@ A gate on **assertion strength**. It changes a line of code, reruns the specs, a
 | Why only five mutator classes? Why no score threshold? | `./docs/SCOPE.md` |
 | May I suppress a mutant? | `./docs/SUPPRESSING.md` |
 | Why is a run slow or truncated? | `./docs/RUNNING.md` |
+| Why did my run refuse to start? | `./docs/RUNNING.md` |
 | Where does CI run it, and why in its own job? | `./docs/RUNNING.md` |
 | Why does Stryker need repository-level setup? | `./docs/RUNNING.md` |
 | Which file implements each part? | the file map below |
@@ -31,10 +32,19 @@ This mutates the entire file, while CI mutates only changed lines. A focused run
 Valid outcomes:
 
 - the test checks the wrong thing — **add the missing assertion**;
-- the change has no observable effect — **delete the redundant branch, guard, or operand**;
-- the versions are equivalent by construction — **suppress the mutant** according to `./docs/SUPPRESSING.md`.
+- the branch is dead and deleting it costs nothing — **delete the redundant branch, guard, or operand**;
+- the branch has a job besides the one the mutant changed — **suppress the mutant** according to `./docs/SUPPRESSING.md`.
+
+The last two both mean "no observable difference", so ask what else the code is doing. Narrowing a type,
+satisfying a lint rule, and holding an invariant the runtime already guarantees all count as a job. Code
+with one stays and gets a suppression. Only code with none gets deleted.
 
 A test that only executes the line does not kill the mutant. Mutation testing checks assertions, not just coverage.
+
+**A survivor is not a reason to restructure working code.** If satisfying the gate means moving a hook,
+splitting a component, or reshaping a signature, the wrong outcome was chosen. Go back and pick again.
+Watch for the fix that drops the file to zero mutants: `behavior` code moved into a `jsx` render body
+stops being mutated at all (`./docs/SCOPE.md`), so the survivor disappears without anything being tested.
 
 **`NO COVERAGE` — not this gate's finding.** No test reached the line. The CRAP gate (`../code-complexity/CONTEXT.md`) already reports this as insufficient coverage. It appears here as a count and never fails the run.
 
@@ -46,12 +56,12 @@ The process has four stages: **select** files and lines → **run** Stryker → 
 
 ### Root
 
-- `./index.ts` — CLI flags, stage order, and exit code
+- `./index.ts` — CLI flags, stage order, and exit code; the flag mechanics live in `../cli/flags.ts`
 - `./config.ts` — default budget, base ref, and shared paths
 - `./stryker.config.json` — fixed Stryker settings, mutator classes, and determinism requirements
 - `./vitest.config.ts` — the Vitest configuration Stryker uses
 - `./run.sh` — compile-and-run wrapper
-- `./tsconfig.json` — covers this folder and `../code-complexity`
+- `./tsconfig.json` — covers this folder, `../code-complexity`, and `../cli`
 
 ### `select/`
 
@@ -63,6 +73,7 @@ These reuse Git plumbing, scope rules, and function classification from `../code
 ### `stryker/`
 
 - `./stryker/invoke.ts` — runs, limits, and stops Stryker without orphaned processes
+- `./stryker/lock.ts` — one run per checkout
 - `./stryker/streaming-reporter.mts` — preserves results from interrupted runs
 - `./stryker/stream.ts` — reads streamed results
 - `./stryker/results.ts` — selects complete or truncated results

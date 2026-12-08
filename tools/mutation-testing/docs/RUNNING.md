@@ -22,13 +22,19 @@ Runs over an unchanged tree must produce identical counts; otherwise survivors b
 - the per-mutant timeout exceeds Vitest's to prevent slow machines scoring timeouts as kills and fast machines as survivals; 
 - drift specs are excluded (`./SCOPE.md`).
 
-`--changed` invokes git without setting a working directory, so it scores the diff from the directory where you run it. `./run.sh` locates itself to compile, so it runs from anywhere. Compilation is cwd-independent; the diff is not.
+`--changed` invokes git without setting a working directory, so it scores the diff from the directory where you run it. `../run.sh` locates itself to compile, so it runs from anywhere. Compilation is cwd-independent; the diff is not.
 
 ## Output on disk
 
 Reports and Stryker's per-run sandbox live in this gitignored folder. A complete local run prints the HTML report location; use it to see a mutant's actual diff, which the terminal report omits. A CI run does not print it: the runner's workspace is gone by the time anyone reads the log.
 
 The key failure mode is mistaking a stale report for a fresh one. That is why each run clears previous output before starting, not after finishing.
+
+## One run per checkout
+
+The report files and the sandbox are shared, so a second run started in the same checkout would wipe the first's output mid-write and leave both reading each other's results. A run therefore holds a lock file in this folder for its whole duration, and a second run refuses to start — exit 1, naming the holder's pid, start time and selection. It does not wait. Parallel runs belong in separate worktrees, each with its own checkout.
+
+A run killed outright leaves its lock behind; the next run finds the pid dead, says so, and takes over. CI never meets the lock: one job is one checkout.
 
 ## In CI
 
@@ -56,4 +62,4 @@ Two integration issues are solved outside this folder and are easy to misdiagnos
 - **`pnpm-workspace.yaml` has a scoped `minimatch@10>brace-expansion` override.** The repo globally pins `brace-expansion` to a 1.x security override, but Stryker's `minimatch` dependency needs the 5.x ESM build. Without the scoped override, Stryker does not boot. The global pin remains unchanged.
 - **`../stryker.config.json` explicitly lists the Vitest runner in `plugins`.** Otherwise Stryker discovers plugins by globbing its own `node_modules` scope, which pnpm's isolated layout prevents. The resulting “no TestRunner plugins were loaded” error looks like a missing dependency rather than a resolution-layout issue.
 
-The config's `ignorePatterns` address the same problem: Stryker copies the project into a per-run sandbox, and without them the copy fails on symlinks under agent worktree directories.
+The config's `ignorePatterns` address the same problem: Stryker copies the project into a per-run sandbox, and without them the copy fails on symlinks under agent worktree directories. The allowlist is also what a test can read from inside the sandbox: `.agents/` is on it because `tools/review-screen/rubric.spec.ts` checks that every rule's cited file exists, and a path missing from the list fails only under Stryker, never under plain vitest.
